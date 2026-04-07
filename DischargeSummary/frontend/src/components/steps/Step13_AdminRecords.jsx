@@ -1,11 +1,11 @@
 import { useForm } from 'react-hook-form'
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { FileText, CheckCircle2, Sparkles, Loader2 } from 'lucide-react'
+import { FileText, CheckCircle2 } from 'lucide-react'
 import { Field, Input, Select } from '../ui/Field'
 import StepActions from '../ui/StepActions'
-import { adminRecordApi, getPdfUrl } from '../../api/client'
-import api from '../../api/client' // used for generate-narratives POST
+import { adminRecordApi } from '../../api/client'
 import { useFormCtx } from '../../context/FormContext'
 
 const CLAIM_STATUS = ['Submitted', 'Pending', 'Approved', 'Rejected', 'NA']
@@ -27,9 +27,8 @@ function CheckField({ label, name, dateField, register }) {
 
 export default function Step13() {
   const { admissionId } = useFormCtx()
+  const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
-  const [aiLoading, setAiLoading] = useState(false)
-  const [pdfLoading, setPdfLoading] = useState(null) // 'DS2025' | 'HIB_FORMAT_04'
   const [done, setDone] = useState(false)
   const { register, handleSubmit, reset } = useForm()
 
@@ -66,80 +65,18 @@ export default function Step13() {
     } finally { setLoading(false) }
   })
 
-  const generatePreview = async () => {
-    setAiLoading(true)
-    try {
-      await api.post(`/admissions/${admissionId}/generate-narratives`)
-      toast.success('AI narratives ready — they will appear in your PDF.')
-    } catch (e) {
-      toast.error('Ollama failed — make sure ollama serve is running')
-    } finally { setAiLoading(false) }
-  }
-
-  const downloadPdf = async (pdfFormat) => {
-    setPdfLoading(pdfFormat)
-    try {
-      const url = getPdfUrl(admissionId, pdfFormat)
-      const res = await fetch(url)
-      if (!res.ok) throw new Error('PDF failed')
-      const blob = await res.blob()
-      const tag = pdfFormat === 'HIB_FORMAT_04' ? 'HIB04' : 'DS2025'
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = `DischargeSummary_${tag}_${String(admissionId).slice(0, 8)}.pdf`
-      link.click()
-      URL.revokeObjectURL(link.href)
-      toast.success('PDF downloaded')
-    } catch (e) {
-      toast.error('PDF generation failed — check Ollama is running')
-    } finally {
-      setPdfLoading(null)
-    }
-  }
-
   if (done) {
     return (
       <div className="form-section flex flex-col items-center justify-center py-16 text-center max-w-lg mx-auto">
         <CheckCircle2 size={56} className="text-green-500 mb-4" />
         <h2 className="text-xl font-semibold text-gray-800 mb-2">Discharge Summary Complete</h2>
-        <p className="text-gray-500 mb-6">All 13 sections saved. Choose how to download the PDF (Ollama + Puppeteer — allow 20–40s).</p>
-        <div className="flex gap-3 justify-center flex-wrap mb-6">
-          <button type="button" onClick={generatePreview} disabled={aiLoading} className="btn-secondary flex items-center gap-2">
-            {aiLoading ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} className="text-purple-500" />}
-            Preview AI Narratives
-          </button>
-        </div>
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400 mb-2 w-full text-left">Download PDF</p>
-        <div className="w-full space-y-2 text-left">
-          <button
-            type="button"
-            disabled={!!pdfLoading}
-            onClick={() => downloadPdf('DS2025')}
-            className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-left hover:bg-gray-50 disabled:opacity-50"
-          >
-            <span className="flex items-start gap-2">
-              {pdfLoading === 'DS2025' ? <Loader2 size={16} className="animate-spin text-blue-600 shrink-0 mt-0.5" /> : <FileText size={16} className="text-blue-600 shrink-0 mt-0.5" />}
-              <span>
-                <span className="block text-sm font-semibold text-gray-900">Detailed clinical discharge</span>
-                <span className="block text-xs text-gray-500 mt-0.5">Form DS-2025 — full documentation (CDC · NHS · NIH · NABH references)</span>
-              </span>
-            </span>
-          </button>
-          <button
-            type="button"
-            disabled={!!pdfLoading}
-            onClick={() => downloadPdf('HIB_FORMAT_04')}
-            className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-left hover:bg-gray-50 disabled:opacity-50"
-          >
-            <span className="flex items-start gap-2">
-              {pdfLoading === 'HIB_FORMAT_04' ? <Loader2 size={16} className="animate-spin text-amber-600 shrink-0 mt-0.5" /> : <FileText size={16} className="text-amber-600 shrink-0 mt-0.5" />}
-              <span>
-                <span className="block text-sm font-semibold text-gray-900">NABH hospital discharge summary</span>
-                <span className="block text-xs text-gray-500 mt-0.5">D.-HIB FORMAT-04 — concise 1–2 page summary</span>
-              </span>
-            </span>
-          </button>
-        </div>
+        <p className="text-gray-500 mb-6">All 13 sections saved. Review and edit AI narratives before downloading the PDF.</p>
+        <button
+          onClick={() => navigate(`/preview/${admissionId}`)}
+          className="btn-primary flex items-center gap-2 px-6 py-2.5"
+        >
+          <FileText size={16} /> Preview &amp; Generate PDF
+        </button>
       </div>
     )
   }

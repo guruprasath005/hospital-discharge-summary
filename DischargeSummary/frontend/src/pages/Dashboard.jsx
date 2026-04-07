@@ -6,7 +6,7 @@ import {
   Clock, Loader2, ChevronRight, RefreshCw,
   Stethoscope, Activity, AlertCircle
 } from 'lucide-react'
-import { getPatients, getAllAdmissions, getPdfUrl } from '../api/client'
+import { getAllAdmissions } from '../api/client'
 
 const DISCHARGE_COLORS = {
   Routine:  'bg-green-100 text-green-700',
@@ -63,13 +63,9 @@ function StatCard({ icon: Icon, label, value, color }) {
   )
 }
 
-function AdmissionRow({ admission, onPdfDownload, pdfLoadingKey }) {
+function AdmissionRow({ admission }) {
   const navigate = useNavigate()
   const p = admission.patient || {}
-
-  const runDownload = (pdfFormat) => {
-    onPdfDownload(admission.id, pdfFormat)
-  }
 
   return (
     <tr className="hover:bg-gray-50 transition-colors">
@@ -135,36 +131,12 @@ function AdmissionRow({ admission, onPdfDownload, pdfLoadingKey }) {
             Edit <ChevronRight size={12} />
           </button>
 
-          <div className="rounded-lg border border-gray-200 bg-white shadow-sm text-left overflow-hidden">
-            <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-gray-400 border-b border-gray-100 bg-gray-50/80">
-              Download PDF
-            </p>
-            {PDF_DOWNLOAD_OPTIONS.map((opt) => {
-              const key = `${admission.id}:${opt.pdfFormat}`
-              const loading = pdfLoadingKey === key
-              return (
-                <button
-                  key={opt.pdfFormat}
-                  type="button"
-                  disabled={!!pdfLoadingKey}
-                  onClick={() => runDownload(opt.pdfFormat)}
-                  className="w-full px-3 py-2.5 text-left hover:bg-gray-50 disabled:opacity-50 border-b border-gray-100 last:border-b-0"
-                >
-                  <div className="flex items-start gap-2">
-                    {loading ? (
-                      <Loader2 size={14} className="animate-spin text-blue-600 shrink-0 mt-0.5" />
-                    ) : (
-                      <FileText size={14} className="text-blue-600 shrink-0 mt-0.5" />
-                    )}
-                    <span className="min-w-0">
-                      <span className="block text-xs font-semibold text-gray-900">{opt.label}</span>
-                      <span className="block text-[11px] text-gray-500 mt-0.5 leading-snug">{opt.description}</span>
-                    </span>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
+          <button
+            onClick={() => navigate(`/preview/${admission.id}`)}
+            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-green-700 bg-green-50 hover:bg-green-100 rounded-lg transition-colors w-fit"
+          >
+            <FileText size={12} /> Generate PDF
+          </button>
         </div>
       </td>
     </tr>
@@ -178,7 +150,6 @@ export default function Dashboard() {
   const [filtered,    setFiltered]    = useState([])
   const [loading,     setLoading]     = useState(true)
   const [search,      setSearch]      = useState('')
-  const [pdfLoading, setPdfLoading] = useState(null) // `${admissionId}:${pdfFormat}` while generating
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -211,28 +182,6 @@ export default function Dashboard() {
       )
     }))
   }, [search, admissions])
-
-  const handlePdfDownload = async (admissionId, pdfFormat) => {
-    const key = `${admissionId}:${pdfFormat}`
-    setPdfLoading(key)
-    try {
-      const url = getPdfUrl(admissionId, pdfFormat)
-      const res = await fetch(url)
-      if (!res.ok) throw new Error('PDF generation failed')
-      const blob = await res.blob()
-      const tag = pdfFormat === 'HIB_FORMAT_04' ? 'HIB04' : 'DS2025'
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = `DischargeSummary_${tag}_${admissionId.slice(0, 8)}.pdf`
-      link.click()
-      URL.revokeObjectURL(link.href)
-      toast.success('PDF downloaded')
-    } catch (e) {
-      toast.error('PDF generation failed — check Ollama is running')
-    } finally {
-      setPdfLoading(null)
-    }
-  }
 
   // Stats
   const total    = admissions.length
@@ -321,8 +270,6 @@ export default function Dashboard() {
                     <AdmissionRow
                       key={adm.id}
                       admission={adm}
-                      onPdfDownload={handlePdfDownload}
-                      pdfLoadingKey={pdfLoading}
                     />
                   ))}
                 </tbody>

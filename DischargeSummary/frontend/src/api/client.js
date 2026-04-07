@@ -26,6 +26,13 @@ export const getPdfUrl = (id, pdfFormat) => {
   return base
 }
 
+/** Generate Ollama narratives for an admission — returns { hospitalCourse, dischargeCondition, followupInstructions } */
+export const generateNarratives = (id) => api.post(`/admissions/${id}/generate-narratives`)
+
+/** Generate PDF from user-supplied (possibly edited) narratives */
+export const generatePdfWithNarratives = (id, narratives, pdfFormat = 'DS2025') =>
+  api.post(`/admissions/${id}/pdf`, { narratives, pdfFormat }, { responseType: 'blob' })
+
 // ── Child – list resources (bulk replace supported) ───────
 const listRes = (path) => (admId) => ({
   getAll:      ()       => api.get(`/admissions/${admId}/${path}`),
